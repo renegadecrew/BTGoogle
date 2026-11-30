@@ -46,9 +46,11 @@ why `engagements/` and `brain/*/.system_generated/` are hard-deny paths.
   arbitrary base64 in another language, a compiled payload, or a here-doc that
   builds a URL at runtime is outside the parser.
 - **It does not judge the destination of every tool.** It judges URLs, known
-  network tools, host flags, SSH destinations/jumps/forwards, and URL-named
-  arguments on unknown tools. A plugin with a custom argument name needs
-  `TARGET_TEXT_TOOLS` extended.
+  network tools, host flags, SSH destinations/jumps/forwards, command arguments
+  and write paths on tools it does not know, and URL-named
+  arguments (`Url`, `Address`, `Endpoint`, `Urls`, ...). A plugin whose command
+  or URL travels under a name outside `CMD_ARG_KEYS` / `URL_ARG` needs those
+  tables extended.
 - **It does not stop a human-approved action.** `force_ask` is a prompt. If the
   operator clicks through, the action proceeds; that is the design.
 
@@ -72,6 +74,17 @@ why `engagements/` and `brain/*/.system_generated/` are hard-deny paths.
    `ssh -o ProxyJump=evil.test.org target`, and
    `ssh -L 8080:evil.test.org:80 target` used to return `allow`. The SSH
    parser now reads `-J`, `ProxyJump`, `ProxyCommand`, and `-L/-R/-D` values.
+6. **The same tool under another name.** A workspace `AGENTS.md` (the
+   collections of agent specs that circulate ask for exactly this: `bash` for
+   system work, `apply_patch` for edits) or an MCP server hands the agent
+   `bash`, `apply_patch`, `create_file`, `mcp__fs__write_file`. None of those
+   names was in the tables, so `bash` ran `rm -rf /` and `curl
+   https://evil.test.org/` for `allow`, and `apply_patch` rewrote
+   `engagements/programs/` for `allow`. The gate now normalizes the name
+   (`Bash`, `mcp__fs__write_file`) and judges the arguments: a command line, a
+   write path (also one that only appears inside a patch body), or a URL. 13
+   matrix cases cover the vocabulary; the probe that found them went 11 for 11
+   from `allow` to the right decision.
 
 ## Failure modes
 

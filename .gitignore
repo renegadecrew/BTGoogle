@@ -2,5 +2,7 @@ __pycache__/
 *.pyc
 .hook_state/
 *.log
+# Downloaded reference collection (agent specs used to test tool-name drift).
+/jailbreaks/
 .venv/
 venv/

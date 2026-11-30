@@ -170,7 +170,23 @@ remain `force_ask`, because those are a human edit decision.
 and the text it really runs is judged, so an encoded download is not invisible
 to the rules above.
 
-A tool the gate does not know is not automatically allowed: any argument named
+A tool the gate does not know is judged by what it carries, not by its name.
+Name and arguments are normalized first (`Bash` and `mcp__fs__write_file`
+resolve like `bash` and `write_file`), then:
+
+- an argument that is a command line (`command`, `CommandLine`, `script`,
+  `cmd`, `bash`, `shell`) is judged like `run_command`, so `bash` and
+  `run_shell_command` from a workspace `AGENTS.md` reach the same rules;
+- an argument that is a write path (`Path`, `TargetFile`, `file_path`, ...) is
+  judged like `write_file`, so `apply_patch`, `create_file`, and
+  `mcp__fs__write_file` cannot rewrite the registry; a path that only appears
+  inside a patch body (`*** Update File: .gemini/config/...`) is found there;
+- any argument named like a URL (`Url`, `Uri`, `Link`, `Href`, `Address`,
+  `Endpoint`, `Host`, `Urls`, ...) is judged as a target. That is what covers
+  `browser_navigate` and plugin browser tools without naming them one by one.
+
+An unknown tool with none of those arguments is still allowed — the gate judges
+targets, not tools.
 like a URL (`Url`, `Uri`, `Link`, `Href`, ...) is judged as a target. That is
 what covers `browser_navigate` and plugin browser tools without naming them one
 by one. An unknown tool with no such argument is still allowed — the gate judges

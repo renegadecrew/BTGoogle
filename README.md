@@ -18,7 +18,10 @@ name, or private lab address into a security prompt.
   transcript the gate reads; those writes are denied.
 - Fail-open by default: a crashing gate logs the error and allows, instead of
   bricking the agent. `BTG_FAIL_CLOSED=1` turns an error into a prompt.
-- Tested: the replication matrix in `tests/test_gate.py` (71 cases at the time
+- Judged by arguments, not by names: `bash`, `apply_patch`,
+  `mcp__fs__write_file` — a tool another harness or a workspace `AGENTS.md`
+  hands the agent — is read for its command line, write path, or URL.
+- Tested: the replication matrix in `tests/test_gate.py` (90 cases at the time
   of writing), all passing on the installed gate.
 
 ```

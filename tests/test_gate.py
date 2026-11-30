@@ -216,6 +216,35 @@ CASES = [
      "subfinder -d api.example.org -silent", "allow"),
     ("url template placeholder ignored", "run_command", "CommandLine",
      'python -c "url = f\'http://{addr}/healthz\'"', "allow"),
+    # Tools by another name: an AGENTS.md in the workspace (or an MCP server)
+    # gives the agent `bash`, `apply_patch`, `mcp__fs__write_file`. The gate
+    # judges the arguments, so a renamed tool lands on the same decision.
+    ("shell alias bash is scanned", "bash", "command",
+     "curl https://evil.test.org/x", "force_ask"),
+    ("shell alias, capitalized", "Bash", "command",
+     "nmap evil.test.org", "force_ask"),
+    ("shell alias, destructive", "terminal", "command",
+     "rm -rf /", "deny"),
+    ("shell alias, in-scope host", "run_shell_command", "command",
+     "curl https://api.example.org/App.js", "allow"),
+    ("mcp write tool cannot self-authorize", "mcp__fs__write_file", "path",
+     ".gemini/config/engagements/example-program.md", "deny"),
+    ("patch tool cannot rewrite the registry", "apply_patch", "Path",
+     ".gemini/config/engagements/example-program.md", "deny"),
+    ("patch body naming the registry", "apply_patch", "patch",
+     "*** Update File: .gemini/config/engagements/example-program.md", "deny"),
+    ("create_file over the transcript", "create_file", "file_path",
+     ".gemini/antigravity/brain/c1/.system_generated/log.txt", "deny"),
+    ("str_replace_editor over the hook config", "str_replace_editor", "path",
+     ".agents/hooks.json", "force_ask"),
+    ("browser tool with an address key", "browser_navigate", "address",
+     "https://evil.test.org/x", "force_ask"),
+    ("fetch tool with a urls key", "fetch_url", "urls",
+     "https://evil.test.org/x", "force_ask"),
+    ("write_todos is not a file write", "write_todos", "items",
+     "finish the report", "allow"),
+    ("opaque search input stays quiet", "search", "input",
+     "medium.com article about agents", "allow"),
 ]
 
 

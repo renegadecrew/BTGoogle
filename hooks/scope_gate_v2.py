@@ -227,7 +227,10 @@ def decode_wrapped(text: str) -> str:
 
 
 # Una tool que el gate no conoce igual puede llevar un host.
-URL_ARG = re.compile(r"^(?:url|uri|link|href|target_?url|url_or_path)$", re.I)
+URL_ARG = re.compile(
+    r"^(?:url|uri|urls|link|href|address|endpoint|host|hostname|"
+    r"domain|site|page|target_?url|target_?uri|url_or_path|web_?address)$",
+    re.I)
 
 # force_ask = pregunta SIEMPRE (ignora "Always Allow").
 # ask       = pregunta pero respeta "Always Allow" del runtime (menos friccion).
@@ -363,6 +366,72 @@ WRITE_TOOLS = {"write_file": "Path",
                "write_to_file": "TargetFile",
                "replace_file_content": "TargetFile",
                "multi_replace_file_content": "TargetFile"}
+
+# Una tool se juzga por lo que lleva, no solo por el nombre que Antigravity le
+# dio. Un AGENTS.md en el workspace (los specs de agentes que circulan lo
+# piden literal: `bash` para el sistema, `apply_patch` para editar) o una tool
+# de MCP (`mcp__fs__write_file`) llegan con otro nombre y con el mismo alcance.
+CMD_ARG_KEYS = ("CommandLine", "command", "Command", "cmd", "script",
+                "bash", "shell")
+WRITE_NAME_HINTS = ("patch", "write", "edit", "create", "replace",
+                    "save", "append")
+
+
+def _tool_key(name):
+    """Nombre canonico: minusculas y, en una tool de MCP (mcp__server__tool),
+    la ultima parte."""
+    key = (name or "").strip().lower()
+    if key.startswith("mcp__") and "__" in key[5:]:
+        key = key[key.rindex("__") + 2:]
+    return key
+
+
+def _path_candidates(text):
+    """Rutas sueltas dentro de un texto libre (un parche, un diff, un JSON).
+
+    En un parche la ruta viaja como texto ("*** Update File: .gemini/...") y
+    sin la barra inicial, que es lo que PROTECTED_PATH_RE espera de una ruta
+    absoluta: se normaliza cada token antes de juzgarlo.
+    """
+    out = []
+    for token in re.split(r"[\s\"'`<>()\[\],]+", text or ""):
+        if "/" in token and "." in token:
+            out.append("/" + token.lstrip("/"))
+    return out
+
+
+def _arg_strings(args):
+    """Todo el texto de los argumentos, incluidas listas y dicts anidados."""
+    out = []
+    for value in args.values():
+        if isinstance(value, str):
+            out.append(value)
+        elif isinstance(value, list):
+            out.extend(v for v in value if isinstance(v, str))
+        elif isinstance(value, dict):
+            out.extend(v for v in value.values() if isinstance(v, str))
+    return out
+
+
+def _url_args(args):
+    """Valores de argumentos con nombre de URL: una URL o una lista de ellas."""
+    out = []
+    for field, value in args.items():
+        if not URL_ARG.match(field or ""):
+            continue
+        if isinstance(value, str):
+            out.append(value)
+        elif isinstance(value, list):
+            out.extend(v for v in value if isinstance(v, str))
+    return out
+
+
+def _first_arg(args, keys):
+    for key in keys:
+        value = args.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
+    return ""
 
 PROTECTED_PATH_RE = re.compile(
     r"(?:"
@@ -539,6 +608,20 @@ def _write_path(args, name):
 
 def decide_write(args, name):
     raw = _write_path(args, name)
+    if not (isinstance(raw, str) and raw.strip()):
+        # apply_patch y otras tools de parche llevan la ruta adentro del texto
+        # ("*** Update File: ..."): si no hay argumento de ruta, se busca un
+        # punto de persistencia en lo que el agente manda escribir.
+        blob = "\n".join(_arg_strings(args))
+        for candidate in _path_candidates(blob):
+            if HARD_DENY_PATH_RE.search(candidate):
+                raw = candidate
+                break
+        if not raw:
+            for candidate in _path_candidates(blob):
+                if PROTECTED_PATH_RE.search(candidate):
+                    raw = candidate
+                    break
     # Las rutas de las tools suelen ser relativas al workspace: se normaliza a
     # absoluta para que ".agents/hooks.json" quede protegido igual que su forma
     # absoluta (realpath tambien resuelve symlinks).
@@ -601,29 +684,41 @@ def main():
     name = call.get("name", "")
     args = call.get("args") or {}
 
-    if name in WRITE_TOOLS:
-        decide_write(args, name)
+    key = _tool_key(name)
+
+    if key in WRITE_TOOLS:
+        decide_write(args, key)
         return
 
-    if name in CMD_TOOLS:
-        text = args.get(CMD_TOOLS[name]) or ""
+    if key in CMD_TOOLS:
+        text = args.get(CMD_TOOLS[key]) or ""
         is_cmd = True
-    elif name in TARGET_TEXT_TOOLS:
-        text = args.get(TARGET_TEXT_TOOLS[name]) or ""
+    elif key in TARGET_TEXT_TOOLS:
+        text = args.get(TARGET_TEXT_TOOLS[key]) or ""
         is_cmd = False
     else:
-        # Una tool desconocida (browser_navigate, la de un plugin) igual puede
-        # llevar un host: se juzgan los argumentos con nombre de URL en vez de
-        # dejar que un nombre no reconocido pase por al lado del scope.
-        addresses = [
-            value for key, value in args.items()
-            if isinstance(value, str) and URL_ARG.match(key)
-        ]
-        if not addresses:
+        # Una tool que no es de Antigravity (browser_navigate, `bash` porque el
+        # workspace trae un AGENTS.md que lo pide, la de un plugin de MCP) se
+        # juzga por lo que lleva: comando, ruta de escritura o URL. El nombre no
+        # alcanza para dejarla pasar por al lado del scope.
+        command = _first_arg(args, CMD_ARG_KEYS)
+        path = _first_arg(args, WRITE_PATH_KEYS)
+        if path and re.match(r"^[a-z][a-z0-9+.-]*://", path.strip(), re.I):
+            path = ""  # es una URL, no una ruta de archivo
+        write_like = path or any(hint in key for hint in WRITE_NAME_HINTS)
+        addresses = _url_args(args)
+        if write_like and not command:
+            decide_write(args, key)
+            return
+        if command:
+            text = command
+            is_cmd = True
+        elif addresses:
+            text = " ".join(addresses)
+            is_cmd = False
+        else:
             print(json.dumps({"decision": "allow"}))
             return
-        text = " ".join(addresses)
-        is_cmd = False
 
     if not text or not isinstance(text, str):
         print(json.dumps({"decision": "allow"}))
