@@ -52,7 +52,12 @@ REFERENCE_NAME = "scope_gate.py"
 SHIPPED = (REFERENCE_NAME,) + PAYLOAD_FILES
 
 ENTRY_KEY = "antigravity-osint"
-MATCHER = (
+MATCHER = ".*"
+# El matcher decide que tools llegan al gate. Enumerar nombres ahi es el
+# mismo error que enumerarlos dentro del gate: `bash`, `apply_patch` o
+# `mcp__fs__write_file` de otro arnes nunca llegaban a evaluarse. El gate ya
+# juzga por argumentos, asi que llega todo y el decide.
+LEGACY_MATCHER = (
     "run_command|manage_task|read_url_content|search_web|ask_permission|"
     "write_file|edit_file|write_to_file|replace_file_content|"
     "multi_replace_file_content|browser_.*"
@@ -138,7 +143,10 @@ def merge_hooks_json(gate_path: str, dry: bool) -> str:
         hooks.append(group)
         print("hooks.json: added the %s PreToolUse group" % ENTRY_KEY)
 
-    group.setdefault("matcher", MATCHER)
+    if group.get("matcher") in ("", None, LEGACY_MATCHER):
+        if group.get("matcher") != MATCHER:
+            print("hooks.json: matcher %r -> %r" % (group.get("matcher"), MATCHER))
+        group["matcher"] = MATCHER
     commands = [hook for hook in group.setdefault("hooks", []) if GATE_NAME in str(hook.get("command", ""))]
 
     if commands:

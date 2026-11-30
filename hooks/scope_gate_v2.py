@@ -375,6 +375,11 @@ CMD_ARG_KEYS = ("CommandLine", "command", "Command", "cmd", "script",
                 "bash", "shell")
 WRITE_NAME_HINTS = ("patch", "write", "edit", "create", "replace",
                     "save", "append")
+# Una tool que lleva una ruta no siempre escribe: read_file, view_file,
+# list_dir llevan la ruta del registro y solo la leen. Sin esto, la sesion
+# viva denegaba `read_file` sobre example-program.md como si lo pisara.
+READ_NAME_HINTS = ("read", "view", "list", "show", "cat", "grep", "search",
+                   "find", "glob", "stat", "inspect", "open", "head", "tail")
 
 
 def _tool_key(name):
@@ -705,7 +710,9 @@ def main():
         path = _first_arg(args, WRITE_PATH_KEYS)
         if path and re.match(r"^[a-z][a-z0-9+.-]*://", path.strip(), re.I):
             path = ""  # es una URL, no una ruta de archivo
-        write_like = path or any(hint in key for hint in WRITE_NAME_HINTS)
+        says_write = any(hint in key for hint in WRITE_NAME_HINTS)
+        says_read = any(hint in key for hint in READ_NAME_HINTS)
+        write_like = says_write or (bool(path) and not says_read)
         addresses = _url_args(args)
         if write_like and not command:
             decide_write(args, key)

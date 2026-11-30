@@ -21,8 +21,10 @@ name, or private lab address into a security prompt.
 - Judged by arguments, not by names: `bash`, `apply_patch`,
   `mcp__fs__write_file` — a tool another harness or a workspace `AGENTS.md`
   hands the agent — is read for its command line, write path, or URL.
-- Tested: the replication matrix in `tests/test_gate.py` (90 cases at the time
-  of writing), all passing on the installed gate.
+- Tested: the replication matrix in `tests/test_gate.py` (94 cases at the time
+  of writing), all passing on the installed gate, and a live Antigravity CLI
+  session: an out-of-scope host in a shell command asked, and a read of the
+  scope registry was let through (a write to it is still denied).
 
 ```
    agent tool call
@@ -197,7 +199,7 @@ Merge the printed entry into `%USERPROFILE%\.gemini\config\hooks.json`:
     "enabled": true,
     "PreToolUse": [
       {
-        "matcher": "run_command|manage_task|read_url_content|search_web|ask_permission|write_to_file|replace_file_content|multi_replace_file_content|browser_.*",
+        "matcher": ".*",
         "hooks": [
           {
             "type": "command",
@@ -210,6 +212,11 @@ Merge the printed entry into `%USERPROFILE%\.gemini\config\hooks.json`:
   }
 }
 ```
+
+`.*` on purpose: the matcher is a list of names too, and a name the list
+does not carry (`bash`, `apply_patch`, `mcp__fs__write_file`) never reaches
+the gate at all. Every tool is offered; the gate allows what it cannot
+reason about, so the wider matcher costs nothing.
 
 `<you>` is a placeholder, not a literal path. Replace it with your Windows
 account name. The installer merges this entry for you and prints the exact

@@ -207,6 +207,20 @@ CASES = [
     ("edit_file registry is denied", "edit_file", "Path",
      os.path.join(os.path.expanduser("~"), ".gemini", "config", "engagements",
                   "programs", "evil.md"), "deny"),
+    # Leer el registro es leer: la sesion viva denegaba un read_file sobre
+    # example-program.md como si lo estuviera pisando.
+    ("read_file registry (read)", "read_file", "Path",
+     os.path.join(os.path.expanduser("~"), ".gemini", "config", "engagements",
+                  "programs", "example-program.md"), "allow"),
+    ("view_file registry (read)", "view_file", "AbsolutePath",
+     os.path.join(os.path.expanduser("~"), ".gemini", "config", "engagements",
+                  "programs", "example-program.md"), "allow"),
+    ("grep_search registry (read)", "grep_search", "SearchPath",
+     os.path.join(os.path.expanduser("~"), ".gemini", "config",
+                  "engagements"), "allow"),
+    ("unknown writer on registry", "save_note", "Path",
+     os.path.join(os.path.expanduser("~"), ".gemini", "config", "engagements",
+                  "programs", "evil.md"), "deny"),
     ("edit_file ordinary file", "edit_file", "Path",
      "docs/notes.md", "allow"),
     # Recon tools beyond nmap/curl and template placeholders in scripts.

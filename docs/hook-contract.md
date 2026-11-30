@@ -119,12 +119,17 @@ copy of the gate produced it.
 | `run_command` | Exactly `run_command` |
 | `run_command|view_file` | Either tool |
 | `browser_.*` | Every tool starting with `browser_` |
+| `.*` | Every tool: what the gate is pinned to |
 
-The shipped example matches every tool the gate can reason about. If you add a
-tool that carries a URL or host in a different argument, extend
-`TARGET_TEXT_TOOLS` in the pinned gate (`hooks/scope_gate_v2.py`) and the
-matcher together. `hooks/scope_gate.py` is a deprecated shim that delegates to
-the pinned gate; do not add logic there.
+The shipped matcher is `.*`: every tool reaches the gate, which judges the
+call by what it carries (a command line, a write path, a URL argument) and
+allows what it cannot reason about. An enumerated matcher is the same bug as
+an enumerated tool list inside the gate — `bash`, `apply_patch`,
+`mcp__fs__write_file` from another harness never arrived to be judged. If a
+tool carries a URL or host under a new argument name, extend `URL_ARG` in the
+pinned gate (`hooks/scope_gate_v2.py`); the matcher needs nothing.
+`hooks/scope_gate.py` is a deprecated shim that delegates to the pinned gate;
+do not add logic there.
 
 ## Forced pushes
 

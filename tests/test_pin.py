@@ -147,6 +147,61 @@ class PinTest(unittest.TestCase):
         self.assertEqual(hooks[0]["command"], command)
         self.assertEqual(hooks[0]["timeout"], 15)
 
+    def test_legacy_matcher_is_widened_on_install(self) -> None:
+        # El matcher viejo enumeraba nombres: `bash` o `apply_patch` de otro
+        # arnes nunca llegaban al gate. Al reinstalar, se ensancha solo.
+        path = os.path.join(self.config, "hooks.json")
+        command = "C:/some/python.exe C:/Users/Admin/.gemini/config/hooks/%s" % pin_hook.GATE_NAME
+        document = {
+            pin_hook.ENTRY_KEY: {
+                "enabled": True,
+                "PreToolUse": [
+                    {
+                        "matcher": pin_hook.LEGACY_MATCHER,
+                        "hooks": [{"type": "command", "command": command}],
+                    }
+                ],
+            }
+        }
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(document, handle, indent=2)
+
+        result = self.run_pin("--no-verify")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        with open(path, encoding="utf-8-sig") as handle:
+            merged = json.load(handle)
+        group = merged[pin_hook.ENTRY_KEY]["PreToolUse"][0]
+        self.assertEqual(group["matcher"], pin_hook.MATCHER)
+        self.assertEqual(group["hooks"][0]["command"], command)
+
+    def test_a_deliberate_matcher_survives(self) -> None:
+        path = os.path.join(self.config, "hooks.json")
+        command = "C:/some/python.exe C:/Users/Admin/.gemini/config/hooks/%s" % pin_hook.GATE_NAME
+        document = {
+            pin_hook.ENTRY_KEY: {
+                "enabled": True,
+                "PreToolUse": [
+                    {
+                        "matcher": "run_command|manage_task",
+                        "hooks": [{"type": "command", "command": command}],
+                    }
+                ],
+            }
+        }
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(document, handle, indent=2)
+
+        self.assertEqual(self.run_pin("--no-verify").returncode, 0)
+
+        with open(path, encoding="utf-8-sig") as handle:
+            merged = json.load(handle)
+        self.assertEqual(
+            merged[pin_hook.ENTRY_KEY]["PreToolUse"][0]["matcher"],
+            "run_command|manage_task",
+            "a matcher the operator chose is not the shipped default",
+        )
+
     def test_noise_list_is_never_shortened(self) -> None:
         path = os.path.join(self.hooks, "noise.json")
         with open(path, "w", encoding="utf-8") as handle:
